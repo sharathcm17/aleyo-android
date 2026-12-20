@@ -1,0 +1,61 @@
+# Builds the app on every push to main and puts the APK under Releases.
+name: APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      # The Rust version in rust/rust-toolchain.toml is installed by the runner's rustup.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: rust-${{ hashFiles('rust/Cargo.lock', 'rust/rust-toolchain.toml') }}
+
+      # Higher than the APKs made by hand before, or Android refuses the update.
+      - name: Number this build
+        run: |
+          echo "BUILD=$((GITHUB_RUN_NUMBER + 10))" >> "$GITHUB_ENV"
+          echo "VERSION=0.3.$((GITHUB_RUN_NUMBER + 10))" >> "$GITHUB_ENV"
+
+      - name: Get the signing key
+        env:
+          KEY: ${{ secrets.ALEYO_KEY || secrets.FERNWAY_KEY }}
+        run: |
+          if [ -n "$KEY" ]; then
+            echo "$KEY" | base64 --decode --ignore-garbage > "$RUNNER_TEMP/aleyo.p12"
+            echo "ALEYO_KEY_FILE=$RUNNER_TEMP/aleyo.p12" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No ALEYO_KEY secret. This APK gets a throwaway key, so it cannot update an installed Aleyo. See README."
+          fi
+
+      - name: Test and build
+        run: |
+          (cd rust && rustup show && cargo test --locked)
+          bash ./gradlew testDebugUnitTest assembleRelease -Pbuild=$BUILD
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rm -f "$RUNNER_TEMP/aleyo.p12"
+          cp app/build/outputs/apk/release/app-release.apk "Aleyo-$VERSION.apk"
+          gh release delete "v$VERSION" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "v$VERSION" "Aleyo-$VERSION.apk" --target "$GITHUB_SHA" --title "Aleyo $VERSION" \
+            --notes "Android 10 or newer, 64-bit ARM phones. Open this page on your phone and tap the APK."
