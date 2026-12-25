@@ -9,7 +9,8 @@
 
 ## What it does
 
-- **Blocks ads and trackers** with Ghostery and the engine's own protection.
+- **Blocks ads and trackers** with Ghostery and the engine's own protection. If a
+  site refuses to open while its ads are blocked, Aleyo lets that site through.
 - **Downloads faster** where a site limits the speed of each connection, and keeps going while you use other apps.
 - **Torrents**: magnet links and `.torrent` files.
 - **Private tabs** that leave no history and cannot be captured in screenshots.
