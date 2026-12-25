@@ -92,7 +92,7 @@ fun Aleyo(browser: Browser, makeDefault: () -> Unit) {
     }
 
     MaterialTheme(if (tab.private) PRIVATE else if (dark) DARK else LIGHT) {
-        BackHandler(panel != Panel.NONE || finding || browser.fullscreen || tab.canBack || tab.opener != null) {
+        BackHandler(panel != Panel.NONE || finding || browser.fullscreen || tab.canBack || tab.fromHome || tab.opener != null) {
             when {
                 panel != Panel.NONE -> panel = Panel.NONE
                 finding -> finding = false
@@ -447,7 +447,7 @@ private fun Tabs(browser: Browser, close: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Full("Tabs", close, {
         if (shown.size > 1) Tool(Icons.trash, "Close all of these") { browser.closeAll(private) }
-        Tool(Icons.plus, "New tab") { browser.open(private = private); close() }
+        Tool(Icons.plus, "New tab") { newTab(browser, private); close() }
     }) {
         Row(Modifier.padding(16.dp, 0.dp, 16.dp, 8.dp), Arrangement.spacedBy(8.dp)) {
             for ((value, name) in listOf(false to "Open", true to "Private")) FilterChip(private == value, { private = value }, { Text(name) })
@@ -536,6 +536,7 @@ private fun SettingsPage(browser: Browser, makeDefault: () -> Unit, close: () ->
             Choices(Address.ENGINES.mapValues { it.key }, s.engine) { browser.change(s.copy(engine = it)) }
             Heading("Privacy")
             Flip("Ghostery", "Blocks ads, trackers and cookie pop-ups. While on, it sends anonymous statistics about trackers to WhoTracks.Me, which it does not let you switch off.", s.ghostery) { browser.change(s.copy(ghostery = it)) }
+            Flip("Let sites that insist show their ads", "When a page refuses to open while ads are blocked, Aleyo stops its own blocking on that site and loads it again.", s.unblockWhenAsked) { browser.change(s.copy(unblockWhenAsked = it)) }
             Flip("Block trackers", "The engine's own protection, besides Ghostery. Switch both off if a site looks broken.", s.blockTrackers) { browser.change(s.copy(blockTrackers = it)) }
             OutlinedButton({ deleting = true }, Modifier.padding(top = 8.dp)) { Text("Delete browsing data", color = colors.error) }
             Heading("Downloads")
@@ -616,8 +617,8 @@ private fun Menu(browser: Browser, show: (Panel) -> Unit, find: () -> Unit) {
                 }
                 HorizontalDivider()
             }
-            Item(Icons.plus, "New tab") { browser.open(); close() }
-            Item(Icons.moon, "New private tab") { browser.open(private = true); close() }
+            Item(Icons.plus, "New tab") { newTab(browser, false); close() }
+            Item(Icons.moon, "New private tab") { newTab(browser, true); close() }
             Item(Icons.bookmark, "Bookmarks") { show(Panel.BOOKMARKS) }
             Item(Icons.clock, "History") { show(Panel.HISTORY) }
             if (page) Item(Icons.screen, if (tab.desktop) "Show the phone site" else "Show the desktop site") { browser.toggleDesktop(); close() }
@@ -702,4 +703,10 @@ private fun NoticeBar(browser: Browser, modifier: Modifier) {
             { TextButton({ browser.notice = null; notice.act() }) { Text(label, color = MaterialTheme.colorScheme.inversePrimary) } }
         },
     ) { Text(notice.text, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+}
+
+/** Back from a new tab that is still empty returns to the tab it was opened from. */
+private fun newTab(browser: Browser, private: Boolean) {
+    val from = browser.active
+    browser.open(private = private).opener = from
 }

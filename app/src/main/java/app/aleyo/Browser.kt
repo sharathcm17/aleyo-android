@@ -49,6 +49,10 @@ class Tab(val private: Boolean, url: String = "", title: String = "", state: Gec
     var state = state
     /** The tab whose link opened this one; Back returns there. */
     var opener: Tab? = null
+    /** Its first page was opened from the start page, so Back returns there. */
+    var fromHome = false
+    /** What the engine allows this page, as it last said. */
+    var permissions: List<GeckoSession.PermissionDelegate.ContentPermission> = emptyList()
 
     val label get() = title.ifEmpty { if (url.isEmpty()) "New tab" else Address.host(url) }
 
@@ -77,6 +81,7 @@ class Browser(private val context: Context) {
     val downloads = Downloads(context, store, { notice = it }, ::fetchPart).apply { show = { asked = Panel.DOWNLOADS } }
 
     val ghostery = Ghostery(context, this)
+    val unblock = Unblock(this)
     private var begun = false
 
     val runtime: GeckoRuntime by lazy {
@@ -109,6 +114,7 @@ class Browser(private val context: Context) {
         if (begun) return
         begun = true
         ghostery.start(runtime)
+        unblock.start(runtime)
     }
 
     // Tabs
@@ -168,6 +174,7 @@ class Browser(private val context: Context) {
     }
 
     fun go(tab: Tab, url: String) {
+        if (tab.url.isEmpty()) tab.fromHome = true
         tab.url = url
         val session = tab.session
         if (session == null) {
@@ -188,10 +195,21 @@ class Browser(private val context: Context) {
         when {
             fullscreen -> tab.session?.exitFullScreen()
             tab.canBack -> tab.session?.goBack()
+            tab.fromHome -> home(tab)
             tab.opener != null -> close(tab)
             else -> return false
         }
         return true
+    }
+
+    /** Back to the start page, in the same tab. */
+    private fun home(tab: Tab) {
+        drop(tab)
+        tab.url = ""
+        tab.title = ""
+        tab.state = null
+        tab.fromHome = false
+        save()
     }
 
     fun reload() {
@@ -316,6 +334,7 @@ class Browser(private val context: Context) {
         session.permissionDelegate = PermissionRelay { prompts }
         tab.session = session
         ghostery.watch(tab, session)
+        unblock.watch(session)
         return session
     }
 
@@ -332,6 +351,7 @@ class Browser(private val context: Context) {
         override fun onLocationChange(session: GeckoSession, url: String?, perms: List<GeckoSession.PermissionDelegate.ContentPermission>, hasUserGesture: Boolean) {
             if (url == null || url == "about:blank") return
             tab.url = url
+            tab.permissions = perms
             save()
         }
 

@@ -21,6 +21,7 @@ data class Settings(
     val fastDownloads: Boolean = true,
     val connections: Int = 8,
     val shareTorrents: Boolean = false,
+    val unblockWhenAsked: Boolean = true,
 )
 
 /** Everything kept on the phone, as small JSON files in the app's private folder. */
@@ -43,6 +44,7 @@ class Store(private val dir: File) {
                 o.optString("engine", d.engine), o.optString("theme", d.theme),
                 o.optString("scene", d.scene).let { if (it == "hills") d.scene else it }, o.optBoolean("blockTrackers", d.blockTrackers),
                 o.optBoolean("ghostery", d.ghostery), o.optBoolean("fastDownloads", d.fastDownloads), o.optInt("connections", d.connections), o.optBoolean("shareTorrents", d.shareTorrents),
+                o.optBoolean("unblockWhenAsked", d.unblockWhenAsked),
             )
         }
         history = read("history").list { Visit(it.getString("url"), it.optString("title"), it.getLong("at"), it.optInt("count", 1)) }
@@ -57,7 +59,8 @@ class Store(private val dir: File) {
         write(
             "settings",
             JSONObject().put("engine", new.engine).put("theme", new.theme).put("scene", new.scene).put("blockTrackers", new.blockTrackers)
-                .put("ghostery", new.ghostery).put("fastDownloads", new.fastDownloads).put("connections", new.connections).put("shareTorrents", new.shareTorrents),
+                .put("ghostery", new.ghostery).put("fastDownloads", new.fastDownloads).put("connections", new.connections).put("shareTorrents", new.shareTorrents)
+                .put("unblockWhenAsked", new.unblockWhenAsked),
         )
     }
 
