@@ -41,6 +41,11 @@ class Unblock(private val browser: Browser) {
         override fun onMessage(nativeApp: String, message: Any, sender: WebExtension.MessageSender): GeckoResult<Any>? {
             val o = message as? JSONObject ?: return null
             val tab = browser.tabs.find { it.session === sender.session } ?: return null
+            if (o.has("wide")) {
+                // A video went full screen; a wide one turns the phone sideways.
+                if (tab === browser.active) browser.wideVideo = o.optBoolean("wide")
+                return null
+            }
             handle(tab, o.optString("host"), o.optString("why"))
             return null
         }

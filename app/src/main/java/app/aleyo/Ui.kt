@@ -79,7 +79,7 @@ fun Aleyo(browser: Browser, makeDefault: () -> Unit) {
     var finding by remember { mutableStateOf(false) }
     val home = tab.url.isEmpty()
     val activity = LocalActivity.current as? MainActivity
-    LaunchedEffect(dark, tab.private, browser.fullscreen) { activity?.dress(dark, tab.private, browser.fullscreen) }
+    LaunchedEffect(dark, tab.private, browser.fullscreen, browser.wideVideo) { activity?.dress(dark, tab.private, browser.fullscreen, browser.wideVideo) }
     LaunchedEffect(tab) {
         finding = false
         // Another app may have opened a link while these were showing.

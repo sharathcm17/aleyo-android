@@ -1,9 +1,39 @@
 {
   "manifest_version": 2,
-  "name": "Aleyo page watcher",
-  "version": "1.0",
-  "description": "Tells Aleyo when a page refuses to open while its ads are blocked.",
-  "browser_specific_settings": { "gecko": { "id": "watch@aleyo.app" } },
-  "permissions": ["nativeMessaging", "nativeMessagingFromContent", "geckoViewAddons"],
-  "content_scripts": [{ "matches": ["http://*/*", "https://*/*"], "js": ["watch.js"], "run_at": "document_idle" }]
+  "name": "Aleyo page helper",
+  "version": "1.1",
+  "description": "Tells Aleyo when a page refuses to open while its ads are blocked, and lets full-screen videos fill the screen.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "watch@aleyo.app"
+    }
+  },
+  "permissions": [
+    "nativeMessaging",
+    "nativeMessagingFromContent",
+    "geckoViewAddons"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "watch.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "fit.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ]
 }

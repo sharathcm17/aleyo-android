@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import android.content.pm.ActivityInfo
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -78,7 +79,8 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Matches the phone's own bars to what is on screen. */
-    fun dress(dark: Boolean, private: Boolean, fullscreen: Boolean) {
+    fun dress(dark: Boolean, private: Boolean, fullscreen: Boolean, wideVideo: Boolean = false) {
+        requestedOrientation = if (wideVideo) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         val clear = android.graphics.Color.TRANSPARENT
         val style = if (dark) SystemBarStyle.dark(clear) else SystemBarStyle.light(clear, clear)
         enableEdgeToEdge(style, style)

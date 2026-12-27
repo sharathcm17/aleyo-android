@@ -71,6 +71,8 @@ class Browser(private val context: Context) {
     var active by mutableStateOf(Tab(false))
         private set
     var fullscreen by mutableStateOf(false)
+    /** A video wider than tall is full screen, so the phone turns sideways for it. */
+    var wideVideo by mutableStateOf(false)
     var target by mutableStateOf<Target?>(null)
     /** A short message for the user, with something to do about it. */
     var notice by mutableStateOf<Notice?>(null)
@@ -423,6 +425,7 @@ class Browser(private val context: Context) {
 
         override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) {
             if (tab === active) fullscreen = fullScreen
+            if (!fullScreen) wideVideo = false
         }
 
         override fun onCloseRequest(session: GeckoSession) = close(tab)
