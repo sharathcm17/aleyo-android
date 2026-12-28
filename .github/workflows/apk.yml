@@ -49,13 +49,16 @@ jobs:
         run: |
           (cd rust && rustup show && cargo test --locked)
           bash ./gradlew testDebugUnitTest assembleRelease -Pbuild=$BUILD
+          cp app/build/outputs/apk/release/app-release.apk "Aleyo-$VERSION.apk"
+          # Most Android TVs and some older phones run 32-bit Android.
+          bash ./gradlew assembleRelease -Pbuild=$BUILD -Pabi=armeabi-v7a
+          cp app/build/outputs/apk/release/app-release.apk "Aleyo-$VERSION-32bit.apk"
 
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           rm -f "$RUNNER_TEMP/aleyo.p12"
-          cp app/build/outputs/apk/release/app-release.apk "Aleyo-$VERSION.apk"
           gh release delete "v$VERSION" --yes --cleanup-tag 2>/dev/null || true
-          gh release create "v$VERSION" "Aleyo-$VERSION.apk" --target "$GITHUB_SHA" --title "Aleyo $VERSION" \
-            --notes "Android 10 or newer, 64-bit ARM phones. Open this page on your phone and tap the APK."
+          gh release create "v$VERSION" "Aleyo-$VERSION.apk" "Aleyo-$VERSION-32bit.apk" --target "$GITHUB_SHA" --title "Aleyo $VERSION" \
+            --notes "Android 10 or newer. Aleyo-$VERSION.apk is for phones. Aleyo-$VERSION-32bit.apk is for Android TVs and older 32-bit phones. On a TV, the remote's arrows move a pointer and OK clicks."

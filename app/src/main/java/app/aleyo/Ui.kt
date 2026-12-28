@@ -5,6 +5,17 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalRippleConfiguration
+import androidx.compose.material3.RippleConfiguration
+import androidx.compose.material.ripple.RippleAlpha
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -86,16 +97,32 @@ fun Aleyo(browser: Browser, makeDefault: () -> Unit) {
         if (panel == Panel.MENU || panel == Panel.SEARCH) panel = Panel.NONE
     }
 
+    LaunchedEffect(panel, finding, browser.target, browser.ghostery.popup) {
+        browser.covered = panel != Panel.NONE || finding || browser.target != null || browser.ghostery.popup != null
+    }
+    val focus = LocalFocusManager.current
+    val address = remember { FocusRequester() }
+    LaunchedEffect(browser.remote, browser.pointing, home) {
+        if (!browser.remote) return@LaunchedEffect
+        // Up at the top of a page goes to the address bar; down from it, back to the pointer.
+        if (!browser.pointing || home) runCatching { address.requestFocus() } else focus.clearFocus()
+    }
+    LaunchedEffect(tab) { browser.pointing = true }
+
     LaunchedEffect(browser.asked) {
         browser.asked?.let { panel = it }
         browser.asked = null
     }
 
     MaterialTheme(if (tab.private) PRIVATE else if (dark) DARK else LIGHT) {
-        BackHandler(panel != Panel.NONE || finding || browser.fullscreen || tab.canBack || tab.fromHome || tab.opener != null) {
+      // Across a room, the button the remote is on must be plain to see.
+      CompositionLocalProvider(LocalRippleConfiguration provides if (browser.remote) TV_RIPPLE else RippleConfiguration()) {
+        val toBar = browser.remote && !browser.pointing && !home
+        BackHandler(toBar || panel != Panel.NONE || finding || browser.fullscreen || tab.canBack || tab.fromHome || tab.opener != null) {
             when {
                 panel != Panel.NONE -> panel = Panel.NONE
                 finding -> finding = false
+                toBar -> browser.pointing = true
                 else -> browser.back()
             }
         }
@@ -104,13 +131,22 @@ fun Aleyo(browser: Browser, makeDefault: () -> Unit) {
             if (scene) Scene(settings.scene, dark)
             val keyboard = WindowInsets.ime.asPaddingValues().calculateBottomPadding() > 0.dp
             Column(Modifier.fillMaxSize().then(if (browser.fullscreen) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)))) {
+                // On a TV the bar is at the top, where the remote's Up leads.
+                if (browser.remote && !browser.fullscreen && !finding) {
+                    Box(Modifier.onPreviewKeyEvent { e ->
+                        if (!home && e.type == KeyEventType.KeyDown && e.key == Key.DirectionDown) { browser.pointing = true; true } else false
+                    }) {
+                        Bar(tab, browser.tabs.count { it.private == tab.private }, scene, browser.downloads, { panel = it }, browser::reload, Modifier.focusRequester(address))
+                    }
+                }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     if (home) Home(browser) else Page(browser, tab)
+                    if (!home && browser.remote && !browser.covered) PointerMark(browser)
                 }
                 if (!browser.fullscreen) {
                     if (finding) FindBar(tab) { finding = false }
                     // While typing into a page, the page needs the room.
-                    else if (!keyboard || home) Bar(tab, browser.tabs.count { it.private == tab.private }, scene, browser.downloads, { panel = it }, browser::reload)
+                    else if ((!keyboard || home) && !browser.remote) Bar(tab, browser.tabs.count { it.private == tab.private }, scene, browser.downloads, { panel = it }, browser::reload)
                     Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.ime.union(WindowInsets.navigationBars)))
                 }
             }
@@ -128,8 +164,12 @@ fun Aleyo(browser: Browser, makeDefault: () -> Unit) {
             browser.ghostery.popup?.let { ExtensionSheet(it, browser.ghostery::closePopup) }
             NoticeBar(browser, Modifier.align(Alignment.BottomCenter))
         }
+      }
     }
 }
+
+@OptIn(ExperimentalMaterial3Api::class)
+private val TV_RIPPLE = RippleConfiguration(rippleAlpha = RippleAlpha(draggedAlpha = 0.16f, focusedAlpha = 0.45f, hoveredAlpha = 0.08f, pressedAlpha = 0.2f))
 
 // The page
 
@@ -146,16 +186,20 @@ private fun Page(browser: Browser, tab: Tab) {
     }
     val blank = MaterialTheme.colorScheme.surface
     AndroidView(
-        factory = { GeckoView(it) },
+        factory = { GeckoView(it).also { view -> browser.pointer.view = view } },
         modifier = Modifier.fillMaxSize().background(blank),
         update = { view ->
+            browser.pointer.view = view
             if (view.session !== session) {
                 view.releaseSession()
                 view.setSession(session)
                 session.setActive(true)
             }
         },
-        onRelease = { it.releaseSession() },
+        onRelease = {
+            if (browser.pointer.view === it) browser.pointer.view = null
+            it.releaseSession()
+        },
     )
 }
 
@@ -249,13 +293,13 @@ internal fun OneLine(text: String, style: TextStyle, color: Color = Color.Unspec
 // Bottom bar
 
 @Composable
-private fun Bar(tab: Tab, count: Int, clear: Boolean, downloads: Downloads, show: (Panel) -> Unit, reload: () -> Unit) {
+private fun Bar(tab: Tab, count: Int, clear: Boolean, downloads: Downloads, show: (Panel) -> Unit, reload: () -> Unit, address: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().background(if (clear) Color.Transparent else colors.background)) {
         if (tab.progress < 100) LinearProgressIndicator({ tab.progress / 100f }, Modifier.fillMaxWidth().height(2.dp), trackColor = Color.Transparent, drawStopIndicator = {}, gapSize = 0.dp)
         else Spacer(Modifier.height(2.dp))
         Row(Modifier.padding(10.dp, 6.dp).height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface({ show(Panel.SEARCH) }, Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = "Address and search" }, shape = CircleShape, color = colors.surface) {
+            Surface({ show(Panel.SEARCH) }, Modifier.weight(1f).fillMaxHeight().then(address).semantics { contentDescription = "Address and search" }, shape = CircleShape, color = colors.surface) {
                 Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (tab.url.isEmpty()) {
                         Icon(Icons.find, null, Modifier.size(20.dp), colors.onSurfaceVariant)
@@ -543,6 +587,9 @@ private fun SettingsPage(browser: Browser, makeDefault: () -> Unit, close: () ->
             Flip("Use several connections for big files", "Helps most where a site limits the speed of each connection.", s.fastDownloads) { browser.change(s.copy(fastDownloads = it)) }
             if (s.fastDownloads) Choices(linkedMapOf("4" to "4 connections", "8" to "8", "16" to "16"), s.connections.toString()) { browser.change(s.copy(connections = it.toInt())) }
             Flip("Keep sharing torrents after they finish", "Uses your data for uploading until you stop it.", s.shareTorrents) { browser.change(s.copy(shareTorrents = it)) }
+            Heading("TV remote")
+            Choices(linkedMapOf("auto" to "On TVs", "on" to "Always", "off" to "Never"), s.remote) { browser.change(s.copy(remote = it)) }
+            Text("The arrows move a pointer over the page and OK clicks. Hold OK for the link menu. Push past an edge to scroll, or up at the top of a page to reach the address bar.", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             Heading("Phone")
             OutlinedButton(makeDefault) { Text("Make Aleyo my default browser") }
             Text("Aleyo ${BuildConfig.VERSION_NAME}. Web pages by GeckoView ${org.mozilla.geckoview.BuildConfig.MOZILLA_VERSION}, the engine of Firefox (Mozilla Public License 2.0). Fast downloads by the engine of Mister Download Manager by Ahmed Nefzaoui (GPL-3.0), torrents by librqbit (Apache 2.0).", Modifier.padding(vertical = 24.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)

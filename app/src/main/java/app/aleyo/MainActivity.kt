@@ -35,12 +35,16 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         browser.prompts = Prompts(this)
+        browser.tv = isTelevision(this)
         if (savedInstanceState == null) take(intent)
         browser.wake()
         setContent { Aleyo(browser, this::makeDefault) }
         // After the first picture is up, so that opening stays quick.
         window.decorView.postDelayed({ browser.begin() }, 600)
     }
+
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean =
+        browser.pointer.handle(browser, event) || super.dispatchKeyEvent(event)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

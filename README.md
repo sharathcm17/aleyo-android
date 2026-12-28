@@ -16,6 +16,19 @@
 - **Private tabs** that leave no history and cannot be captured in screenshots.
 - **Light and dark start pages** that match the desktop app.
 
+## Android TV
+
+Aleyo also runs on Android TV. Install `Aleyo-<version>-32bit.apk`: most TVs run 32-bit Android. Aleyo then shows on the TV's home screen.
+
+With the remote:
+
+- The arrows move a pointer over the page, faster while held. OK clicks; hold OK for the link menu.
+- Push the pointer past an edge to scroll the page.
+- Push up at the top of a page to reach the address bar, tabs and menu. Down, or Back, returns to the page.
+- Back goes back a page.
+
+This works by itself on a TV. Settings > TV remote can also switch it on for any device, such as a box with a remote, or off.
+
 ## Install
 
 For Android 10 and newer, on 64-bit ARM phones, which is nearly all of them.

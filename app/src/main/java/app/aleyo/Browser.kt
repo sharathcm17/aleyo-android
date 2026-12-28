@@ -53,6 +53,8 @@ class Tab(val private: Boolean, url: String = "", title: String = "", state: Gec
     var fromHome = false
     /** What the engine allows this page, as it last said. */
     var permissions: List<GeckoSession.PermissionDelegate.ContentPermission> = emptyList()
+    /** How far down the page is scrolled, in pixels. */
+    var scrollY = 0
 
     val label get() = title.ifEmpty { if (url.isEmpty()) "New tab" else Address.host(url) }
 
@@ -80,6 +82,15 @@ class Browser(private val context: Context) {
     var prompts: Prompts? = null
     /** A page another part of the app wants shown. */
     var asked by mutableStateOf<Panel?>(null)
+    /** Running on a TV; set by the window. */
+    var tv by mutableStateOf(false)
+    /** The remote moves a pointer over pages. */
+    val remote get() = when (store.settings.remote) { "on" -> true; "off" -> false; else -> tv }
+    /** With the remote: true while it moves the pointer, false while it moves between buttons. */
+    var pointing by mutableStateOf(true)
+    /** A panel, menu or sheet covers the page. */
+    var covered by mutableStateOf(false)
+    val pointer = Pointer()
     val downloads = Downloads(context, store, { notice = it }, ::fetchPart).apply { show = { asked = Panel.DOWNLOADS } }
 
     val ghostery = Ghostery(context, this)
@@ -331,6 +342,11 @@ class Browser(private val context: Context) {
         session.progressDelegate = Progress(tab)
         session.contentDelegate = Content(tab)
         session.historyDelegate = History(tab)
+        session.scrollDelegate = object : GeckoSession.ScrollDelegate {
+            override fun onScrollChanged(session: GeckoSession, scrollX: Int, scrollY: Int) {
+                tab.scrollY = scrollY
+            }
+        }
         // The window may be rebuilt while the tab lives on, so look it up each time.
         session.promptDelegate = PromptRelay { prompts }
         session.permissionDelegate = PermissionRelay { prompts }
